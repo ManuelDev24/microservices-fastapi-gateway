@@ -1,0 +1,60 @@
+version: "3.9"
+
+services:
+
+  users_db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: usersdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5433:5432"
+
+  orders_db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ordersdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5434:5432"
+
+  users_service:
+    build: ./users_service
+    depends_on:
+      - users_db
+    environment:
+      DATABASE_URL: postgresql://admin:admin@users_db:5432/usersdb
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  orders_service:
+    build: ./orders_service
+    depends_on:
+      - orders_db
+      - users_service
+    environment:
+      DATABASE_URL: postgresql://admin:admin@orders_db:5432/ordersdb
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  gateway:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - users_service
+      - orders_service
